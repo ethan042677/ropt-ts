@@ -1,0 +1,61 @@
+# =========================
+# Dependencies
+# =========================
+node_modules/
+# =========================
+# Build Output
+# =========================
+dist/
+build/
+out/
+lib/
+
+# 编译生成的 TypeScript 声明文件和映射文件 (如果它们生成在根目录)
+*.d.ts
+*.d.ts.map
+*.js.map
+*.tsbuildinfo
+
+# =========================
+# Environment Files
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Logs
+# =========================
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+# Test and Coverage
+# =========================
+coverage/
+.nyc_output/
+
+# =========================
+# Caches & Misc
+# =========================
+.cache/
+.eslintcache
+.stylelintcache
+.parcel-cache
+
+# =========================
+# Editor and Operating System Files
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# =========================
+# npm package archives
+# =========================
+*.tgz
