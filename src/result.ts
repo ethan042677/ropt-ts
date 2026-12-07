@@ -1,168 +1,117 @@
 export type Ok<T> = {
-    readonly ok: true;
-    readonly data: T;
-    readonly error: null;
-};
-
+    readonly ok:true,
+    readonly data:T,
+    readonly error:null
+}
 export type Err<E> = {
-    readonly ok: false;
-    readonly data: null;
-    readonly error: E;
-};
+    readonly ok:false,
+    readonly data:null,
+    readonly error:E
+} 
 
-interface ResultMethods<T, E> {
-    map<U>(
-        fn: (data: T) => U
-    ): Result<U, E>;
+export interface ResultMethods<T,E> {
+    //mapOk()：保留Result状态,转换成功值
+    mapOk<U>(fn: (data: T) => U): Result<U,E>;
 
-    andThen<U, F>(
-        fn: (data: T) => Result<U, F>
-    ): Result<U, E | F>;
+    //mapErr():
+    mapErr<F>(fn: (error: E) => F): Result<T,F>
+    // andThen()：错误传播
+    andThen<U,F>(fn: (data: T) => Result<U,F>): Result<U,E|F>;
 
-    match<R>(handlers: {
-        ok: (data: T) => R;
-        err: (error: E) => R;
-    }): R;
+    // match()：显式处理ok和error分支
+    match<R>(handlers:{
+        ok:(data: T) => R;
+        err:(error: E) => R
+    }):R
 }
 
-export type Result<T, E = unknown> =
-    (Ok<T> | Err<E>) & ResultMethods<T, E>;
+export type ResultState<T,E> = Ok<T> | Err<E>
+export type Result<T,E = unknown> = ResultState<T,E> & ResultMethods<T,E>
 
-
-// ================================
-// Result Prototype
-// ================================
-
-const resultPrototype = {
-    map<T, E, U>(
-        this: Result<T, E>,
-        fn: (data: T) => U
-    ): Result<U, E> {
-        const state: Ok<T> | Err<E> = this;
-
-        if (!state.ok) {
-            return Err(state.error);
-        }
-
-        return Ok(fn(state.data));
-    },
-
-    andThen<T, E, U, F>(
-        this: Result<T, E>,
-        fn: (data: T) => Result<U, F>
-    ): Result<U, E | F> {
-        const state: Ok<T> | Err<E> = this;
-
-        if (!state.ok) {
-            return Err(state.error);
-        }
-
-        return fn(state.data);
-    },
-
-    match<T, E, R>(
-        this: Result<T, E>,
-        handlers: {
-            ok: (data: T) => R;
-            err: (error: E) => R;
-        }
-    ): R {
-        const state: Ok<T> | Err<E> = this;
-
-        return state.ok
-            ? handlers.ok(state.data)
-            : handlers.err(state.error);
-    }
-};
-
-
-// ================================
-// Result Factory
-// ================================
-
-function createResult<T, E>(
-    state: Ok<T> | Err<E>
-): Result<T, E> {
-    return Object.assign(
-        Object.create(resultPrototype),
-        state
-    ) as Result<T, E>;
-}
-
-
-// ================================
-// Constructors
-// ================================
-
-export function Ok<T>(
-    data: T
-): Result<T, never> {
-    return createResult<T, never>({
-        ok: true,
+export function Ok<T>(data: T): Result<T, never> {
+    return createResult({
+        ok:true as const,
         data,
-        error: null
+        error:null
     });
 }
-
-export function Err<E>(
-    error: E
-): Result<never, E> {
-    return createResult<never, E>({
-        ok: false,
-        data: null,
+export function Err<E>(error: E): Result<never, E> {
+    return createResult({
+        ok:false as const,
+        data:null,
         error
     });
 }
 
+// 共享原型
+const resultPrototype = {
+    mapOk<T,E,U>(
+        this: Result<T,E>,
+        fn:(data:T) => U
+    ): Result<U,E> {
+        if (!this.ok) return Err(this.error);
+        return Ok(fn(this.data));
+    },
 
-// ================================
-// safeRun
-// ================================
+    mapErr<T,E,F>(
+        this: Result<T,E>,
+        fn:(error: E) => F
+    ): Result<T,F> {
+        if (this.ok) return Ok(this.data);
+        return Err(fn(this.error));
+    },
 
-function isPromiseLike<T = unknown>(
-    value: unknown
-): value is PromiseLike<T> {
-    return (
-        (typeof value === "object" ||
-            typeof value === "function") &&
-        value !== null &&
-        typeof (value as { then?: unknown }).then === "function"
-    );
+    andThen<T,E,U,F>(
+        this:Result<T,E>,
+        fn:(data: T) => Result<U,F>
+    ): Result<U,E | F> {
+        if(!this.ok) return Err(this.error);
+        return fn(this.data);
+    },
+
+    match<T,E,R>(
+        this:Result<T,E>,
+        handlers:{
+            ok: (data: T) => R,
+            err: (error: E) => R,
+        }
+    ): R {
+        return this.ok
+            ? handlers.ok(this.data)
+            : handlers.err(this.error)
+    }
 }
 
-type AnyFunction = (...args: any[]) => unknown;
+function createResult<T extends object>(
+    state: T
+): T & typeof resultPrototype {
+    return Object.assign(
+        Object.create(resultPrototype),
+        state
+    )
+}
 
-// Async overload
-export function safeRun<Args extends unknown[], T>(
-    fn: (...args: Args) => PromiseLike<T>,
-    ...args: Args
-): Promise<Result<Awaited<T>, unknown>>;
+//避免将异步传给同步
+type SyncValue<R> = R extends PromiseLike<unknown> ? never : R;
 
-// Sync overload
-export function safeRun<Args extends unknown[], T>(
-    fn: (...args: Args) => T,
-    ...args: Args
-): Result<T, unknown>;
-
-// Implementation
-export function safeRun(
-    fn: AnyFunction,
-    ...args: any[]
-): Result<unknown, unknown> |
-    Promise<Result<unknown, unknown>> {
-
+//同步
+export function safeRunSync<Args extends unknown[],T> (
+    fn:(...args:Args) => T & SyncValue<T>,
+    ...args:Args
+): Result<T,unknown> {
     try {
-        const value: unknown = fn(...args);
-
-        if (isPromiseLike(value)) {
-            return Promise.resolve(value).then(
-                data => Ok(data),
-                (error: unknown) => Err(error)
-            );
-        }
-
-        return Ok(value);
-
+        return Ok(fn(...args));
+    } catch (error: unknown) {
+        return Err(error);
+    }
+}
+//异步
+export async function safeRunAsync<Args extends unknown[],T>(
+    fn:(...args:Args) => PromiseLike<T>,
+    ...args:Args
+): Promise<Result<Awaited<T>,unknown>> {
+    try {
+        return Ok(await fn(...args));
     } catch (error: unknown) {
         return Err(error);
     }

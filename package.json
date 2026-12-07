@@ -1,7 +1,7 @@
 {
   "name": "ropt-ts",
-  "version": "0.3.0",
-  "description": "A lightweight TypeScript Option and Result utility",
+  "version": "0.4.0",
+  "description": "更安全的书写TS业务代码！",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
