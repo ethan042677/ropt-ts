@@ -1,4 +1,4 @@
-type Option<T> = NonNullable<T> | null;
+type Option<T> = T | null;
 
 type Ok<T> = {
     readonly ok:true,
@@ -58,7 +58,7 @@ const resultPrototype = {
 
     andThen<T,E,U,F>(
         this:Result<T,E>,
-        fn:(data: T) => Result<U,E>
+        fn:(data: T) => Result<U,F>
     ): Result<U,E | F> {
         if(!this.ok){
             return Err(this.error);
@@ -88,53 +88,31 @@ function createResult<T extends object>(
     )
 }
 
-//判断是否为异步
-function isPromiseLike<T = unknown>(
-    value: unknown
-): value is PromiseLike<T> {
-    if (
-        (typeof value !== "object" &&
-        typeof value !== "function") ||
-        value === null
-    ) {
-        return false;
-    }
+//避免将异步传给同步
+type SyncValue<T> = T extends PromiseLike<unknown> ? never : T;
 
-    return typeof (value as { then?: unknown }).then === "function";
-}
-//safeRun通过重载来实现同步版和异步版
-type anyFunction = (...args: any[]) => unknown;
-// 异步
-function safeFun<Args extends any[],T>(
-    fn: (...args:Args) => PromiseLike<T>,
-    ...args:Args
-): Promise<Result<Awaited<T>,unknown>>
 //同步
-function safeFun<Args extends any[],T>(
-    fn: (...args:Args) => T,
+function safeFun<Args extends unknown[],T> (
+    fn:(...args:Args) => T & SyncValue<T>,
     ...args:Args
-): Result<T,unknown>
-
-function safeFun(
-    fn:anyFunction,
-    ...args: any[]
-): Result<unknown, unknown> | Promise<Result<unknown, unknown>> {
+): Result<T,unknown> {
     try {
-        const value = fn(...args);
-
-        if (isPromiseLike(value)) {
-            return Promise.resolve(value).then(
-                data => Ok(data),
-                (error: unknown) => Err(error)
-            );
-    }
-    return Ok(value);
-    } catch (error) {
+        return Ok(fn(...args));
+    } catch (error: unknown) {
         return Err(error);
     }
 }
-
-
+//异步
+async function safeFunAsync<Args extends unknown[],T>(
+    fn:(...args:Args) => PromiseLike<T>,
+    ...args:Args
+): Promise<Result<Awaited<T>,unknown>> {
+    try {
+        return Ok(await fn(...args));
+    } catch (error: unknown) {
+        return Err(error);
+    }
+}
 
 
 

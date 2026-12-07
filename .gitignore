@@ -9,7 +9,7 @@ dist/
 build/
 out/
 lib/
-
+/index.js
 # 编译生成的 TypeScript 声明文件和映射文件 (如果它们生成在根目录)
 *.d.ts
 *.d.ts.map
